@@ -9,6 +9,7 @@ import mchorse.blockbuster.recording.RecordUtils;
 import mchorse.blockbuster.recording.scene.Replay;
 import mchorse.blockbuster.recording.scene.Scene;
 import mchorse.blockbuster.recording.scene.SceneManager;
+import mchorse.blockbuster.recording.scene.SceneFolders;
 import mchorse.mclib.network.ServerMessageHandler;
 import mchorse.mclib.utils.OpHelper;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -42,11 +43,18 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
 
         if (message.action == PacketSceneManage.RENAME && CommonProxy.scenes.rename(message.source, message.destination))
         {
+            SceneFolders.rename(message.source, message.destination);
             Dispatcher.sendTo(message, player);
         }
         else if (message.action == PacketSceneManage.REMOVE && CommonProxy.scenes.remove(message.source))
         {
+            SceneFolders.remove(message.source);
             Dispatcher.sendTo(message, player);
+        }
+        else if (message.action == PacketSceneManage.FOLDER)
+        {
+            SceneFolders.set(message.source, message.destination);
+            Dispatcher.sendTo(new PacketScenes(CommonProxy.scenes.sceneFiles()), player);
         }
         else if (message.action == PacketSceneManage.DUPE || message.action == PacketSceneManage.DUPE_SCENE)
         {
@@ -142,6 +150,7 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
             }
 
             CommonProxy.scenes.save(destination, copy, false);
+            SceneFolders.copy(sourceName, destination);
             Dispatcher.sendTo(new PacketScenes(CommonProxy.scenes.sceneFiles()), player);
 
             player.sendMessage(new TextComponentString(TextFormatting.GREEN + "[Blockbuster] Szene '" + sourceName + "' kopiert nach '" + destination + "'"

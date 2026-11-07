@@ -11,6 +11,8 @@ public class PacketSceneManage implements IMessage
     public static final int DUPE = 3;
     public static final int DUPE_SCENE = 4;
     public static final int BACKUP = 5;
+    /** destination = Ordnername, leer = aus dem Ordner nehmen. */
+    public static final int FOLDER = 6;
 
     public String source;
     public String destination;

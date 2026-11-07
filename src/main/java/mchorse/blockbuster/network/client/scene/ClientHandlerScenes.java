@@ -18,7 +18,7 @@ public class ClientHandlerScenes extends ClientMessageHandler<PacketScenes>
 
         if (dashboard.scenePanel != null)
         {
-            dashboard.scenePanel.scenes.add(packetScenes.scenes);
+            dashboard.scenePanel.scenes.add(packetScenes.scenes, packetScenes.folders);
         }
     }
 }
