@@ -88,8 +88,23 @@ public class RenderActor extends RenderLiving<EntityActor>
             return;
         }
 
+        /* Morph mit "Skin d. Aufnehmenden" (Materials): Modell, Posen und Animation bleiben,
+         * nur der /skin kommt drauf. Sonst wird der Actor zum Spielermodell. */
+        AbstractMorph keep = entity.getMorph();
+        boolean keepMorph = entity.appearance != null && keep instanceof CustomMorph && ((CustomMorph) keep).recorderSkin;
+
+        if (keepMorph)
+        {
+            ResourceLocation recorded = ActorPuppetRenderer.recordedSkin(entity.appearance);
+
+            if (recorded != null)
+            {
+                ((CustomMorph) keep).skin = recorded;
+            }
+        }
+
         /* Replay-Schalter "Skin des Aufnehmenden": als echtes Spielermodell mit /skin und CPM */
-        if (ActorPuppetRenderer.render(this.renderManager, entity, x, y, z, entityYaw, partialTicks))
+        if (!keepMorph && ActorPuppetRenderer.render(this.renderManager, entity, x, y, z, entityYaw, partialTicks))
         {
             this.shadowOpaque = 1.0F;
             this.shadowSize = 0.5F;

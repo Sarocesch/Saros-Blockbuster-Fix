@@ -264,6 +264,7 @@ public class GuiCustomMorph extends GuiAbstractMorph<CustomMorph>
         public GuiStringListElement materials;
         public GuiTexturePicker picker;
         public GuiToggleElement keying;
+        public GuiToggleElement recorderSkin;
         public GuiButtonElement npcSkin;
         public GuiButtonElement npcPool;
         public GuiNpcSkinPicker npcPicker;
@@ -322,18 +323,22 @@ public class GuiCustomMorph extends GuiAbstractMorph<CustomMorph>
             this.materials.background();
             this.keying = new GuiToggleElement(mc, IKey.lang("blockbuster.gui.image.keying"), false, (b) -> this.morph.keying = b.isToggled());
             this.keying.tooltip(IKey.lang("blockbuster.gui.image.keying_tooltip"), Direction.TOP);
+            this.recorderSkin = new GuiToggleElement(mc, IKey.str("Skin d. Aufnehmenden"), false, (b) -> this.morph.recorderSkin = b.isToggled());
+            this.recorderSkin.tooltip(IKey.str("Am Actor mit 'Skin des Aufnehmenden': dieses Modell mit seinen Posen und Animationen behalten "
+                + "und nur den /skin des Aufnehmenden darauflegen (ohne CPM). Aus = Actor wird zum Spielermodell."), Direction.RIGHT);
             this.picker = new GuiTexturePicker(mc, skin);
 
             this.skin.flex().relative(this).set(10, 10, 110, 20);
             this.npcSkin.flex().relative(this.skin).set(0, 25, 110, 20);
             this.npcPool.flex().relative(this.npcSkin).set(0, 25, 110, 20);
-            this.texture.flex().relative(this.npcPool).set(0, 25, 110, 20);
+            this.recorderSkin.flex().relative(this.npcPool).set(0, 25, 110, 11);
+            this.texture.flex().relative(this.recorderSkin).set(0, 20, 110, 20);
             this.materials.flex().relative(this.texture).set(0, 25, 110, 0).hTo(this.keying.flex(), -5);
             this.keying.flex().relative(this).x(10).w(110).y(1F, -24);
             this.picker.flex().relative(this).wh(1F, 1F);
             this.npcPicker.flex().relative(this).wh(1F, 1F);
 
-            this.add(this.skin, this.npcSkin, this.npcPool, this.texture, this.keying, this.materials);
+            this.add(this.skin, this.npcSkin, this.npcPool, this.recorderSkin, this.texture, this.keying, this.materials);
         }
 
         private void setCurrentMaterialRL(ResourceLocation rl)
@@ -383,6 +388,7 @@ public class GuiCustomMorph extends GuiAbstractMorph<CustomMorph>
             this.materials.setVisible(!noMaterials);
             this.texture.setVisible(!noMaterials);
             this.keying.toggled(morph.keying);
+            this.recorderSkin.toggled(morph.recorderSkin);
         }
 
         @Override

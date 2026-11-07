@@ -96,6 +96,9 @@ public class CustomMorph extends AbstractMorph implements IBodyPartProvider, IAn
     /** Saro-Fix: Pool von NPC-Skins, bei jedem Loop-Neustart einer davon zufaellig. Leer = aus. */
     public java.util.List<String> skinPool = new java.util.ArrayList<String>();
 
+    /** Am Actor mit "Skin des Aufnehmenden": diesen Morph behalten, nur den /skin als Textur. */
+    public boolean recorderSkin;
+
     /**
      * Custom pose 
      */
@@ -681,6 +684,7 @@ public class CustomMorph extends AbstractMorph implements IBodyPartProvider, IAn
             result = result && Objects.equal(this.currentPose, morph.currentPose);
             result = result && Objects.equal(this.skin, morph.skin);
             result = result && this.skinPool.equals(morph.skinPool);
+            result = result && this.recorderSkin == morph.recorderSkin;
             result = result && Objects.equal(this.customPose, morph.customPose);
             result = result && this.currentPoseOnSneak == morph.currentPoseOnSneak;
             result = result && this.scale == morph.scale;
@@ -843,6 +847,7 @@ public class CustomMorph extends AbstractMorph implements IBodyPartProvider, IAn
 
             this.skin = RLUtils.clone(morph.skin);
             this.skinPool = new java.util.ArrayList<String>(morph.skinPool);
+            this.recorderSkin = morph.recorderSkin;
 
             this.currentPose = morph.currentPose;
             this.currentPoseOnSneak = morph.currentPoseOnSneak;
@@ -898,6 +903,7 @@ public class CustomMorph extends AbstractMorph implements IBodyPartProvider, IAn
         if (this.scale != 1F) tag.setFloat("Scale", this.scale);
         if (this.scaleGui != 1F) tag.setFloat("ScaleGUI", this.scaleGui);
         if (this.keying) tag.setBoolean("Keying", this.keying);
+        if (this.recorderSkin) tag.setBoolean("RecorderSkin", true);
 
         if (this.customPose != null)
         {
@@ -968,6 +974,7 @@ public class CustomMorph extends AbstractMorph implements IBodyPartProvider, IAn
         if (tag.hasKey("Scale", NBT.TAG_ANY_NUMERIC)) this.scale = tag.getFloat("Scale");
         if (tag.hasKey("ScaleGUI", NBT.TAG_ANY_NUMERIC)) this.scaleGui = tag.getFloat("ScaleGUI");
         if (tag.hasKey("Keying")) this.keying = tag.getBoolean("Keying");
+        this.recorderSkin = tag.getBoolean("RecorderSkin");
 
         if (tag.hasKey("CustomPose", 10))
         {

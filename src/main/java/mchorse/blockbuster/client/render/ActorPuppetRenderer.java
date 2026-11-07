@@ -195,6 +195,19 @@ public final class ActorPuppetRenderer
      * Das rohe PNG, ohne Vanilla-Aufbereitung: die ausgestanzten Augen muessen
      * durchsichtig bleiben, dort sitzen die 3D-Augen von CPM.
      */
+    /** /skin des Aufnehmenden als Textur fuer einen Morph. null = keiner oder nicht lesbar. */
+    public static ResourceLocation recordedSkin(ActorAppearance look)
+    {
+        try
+        {
+            return look == null ? null : skinFor(look);
+        }
+        catch (Throwable t)
+        {
+            return null;
+        }
+    }
+
     private static ResourceLocation skinFor(ActorAppearance look) throws Exception
     {
         if (look.skin == null)
