@@ -518,6 +518,7 @@ public class ModelCustom extends ModelBiped
 
         mchorse.blockbuster.recording.mwf.MWFCompat.applyMovementAngles(this, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor, entityIn);
         mchorse.blockbuster.recording.dynamx.DynamXCompat.applyDrivingArms(this, entityIn);
+        applyKelleArm(entityIn, bones);
         mchorse.blockbuster.client.render.MwrpCustomPose.apply(entityIn, limbs, bones);
         applyFlashlightArm(entityIn, bones);
 
@@ -528,6 +529,53 @@ public class ModelCustom extends ModelBiped
             limbs[i].rotateAngleX = bones[i].rotateAngleX;
             limbs[i].rotateAngleY = bones[i].rotateAngleY;
             limbs[i].rotateAngleZ = bones[i].rotateAngleZ;
+        }
+    }
+
+    private static java.lang.reflect.Method kelleArm;
+    private static boolean kelleResolved;
+
+    /**
+     * Erhobene MWRP-Kelle mit ihrer Geste (Stopp, Weiterfahren, Vorbei, Zurueck,
+     * Wenden), wie KelleArmClientHandler sie am Spielermodell macht. Vor den
+     * MWRP-Posen, damit eine gesetzte Pose gewinnt. Nur per Reflection; beim
+     * ersten Fehler schaltet sich das ab.
+     */
+    private static void applyKelleArm(Entity entityIn, ModelRenderer[] bones)
+    {
+        if (!(entityIn instanceof EntityLivingBase))
+        {
+            return;
+        }
+
+        if (!kelleResolved)
+        {
+            kelleResolved = true;
+
+            try
+            {
+                kelleArm = Class.forName("de.sarocesch.minewacheroleplaymod.animation.pose.client.KelleArmClientHandler")
+                    .getMethod("apply", EntityLivingBase.class, ModelRenderer.class, ModelRenderer.class, ModelRenderer.class, ModelRenderer.class, float.class);
+            }
+            catch (Throwable t)
+            {
+                kelleArm = null;
+            }
+        }
+
+        if (kelleArm == null)
+        {
+            return;
+        }
+
+        try
+        {
+            kelleArm.invoke(null, entityIn, bones[3], null, bones[2], null, bones[0].rotateAngleY);
+        }
+        catch (Throwable t)
+        {
+            kelleArm = null;
+            System.out.println("[Blockbuster] MWRP-Kelle auf Custom-Modell fehlgeschlagen, aus: " + t);
         }
     }
 
