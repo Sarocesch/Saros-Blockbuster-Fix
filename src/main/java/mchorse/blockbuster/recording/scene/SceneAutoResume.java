@@ -41,6 +41,8 @@ public final class SceneAutoResume
     private static final Map<String, Long> LAST_NEAR = new HashMap<String, Long>();
     private static final Map<String, List<double[]>> ANCHORS = new HashMap<String, List<double[]>>();
     private static final Set<String> BROKEN = new LinkedHashSet<String>();
+    /* Per /scene clear geleert: bleibt an, startet aber erst wieder, wenn keiner mehr in der Naehe war. */
+    private static final Set<String> CLEARED = new LinkedHashSet<String>();
     private static boolean loaded;
     private static boolean suspending;
 
@@ -164,10 +166,32 @@ public final class SceneAutoResume
         activate(scene);
     }
 
+    /** /scene clear: Actors weg, die Loop bleibt aber an (frueher flog sie dabei dauerhaft aus autoplay.txt). */
+    public static void clearKeep(Scene scene)
+    {
+        load();
+        suspending = true;
+
+        try
+        {
+            scene.stopPlayback(true, true);
+        }
+        finally
+        {
+            suspending = false;
+        }
+
+        if (RUNNING.contains(scene.getId()))
+        {
+            CLEARED.add(scene.getId());
+        }
+    }
+
     /** Server neu gestartet oder Welt neu geladen: Liste frisch von der Platte. */
     public static void reset()
     {
         loaded = false;
+        CLEARED.clear();
         RUNNING.clear();
         LAST_NEAR.clear();
         ANCHORS.clear();
@@ -243,6 +267,13 @@ public final class SceneAutoResume
 
                             System.out.println("[Blockbuster] Loop-Szene " + id + " pausiert, " + (timeOk ? "kein Spieler in der Naehe." : "ausserhalb ihrer Tageszeit."));
                         }
+                    }
+                }
+                else if (CLEARED.contains(id))
+                {
+                    if (!playerNear(scene.getWorld(), anchors, null, STOP))
+                    {
+                        CLEARED.remove(id);
                     }
                 }
                 else if (timeOk && playerNear(scene.getWorld(), anchors, null, START))

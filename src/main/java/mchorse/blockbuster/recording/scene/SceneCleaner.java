@@ -72,7 +72,7 @@ public final class SceneCleaner
                     }
                 }
 
-                scene.stopPlayback(true, true);
+                SceneAutoResume.clearKeep(scene);
             }
         }
 
