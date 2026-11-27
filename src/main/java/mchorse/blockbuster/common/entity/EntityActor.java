@@ -266,6 +266,27 @@ public class EntityActor extends EntityCreature implements IEntityAdditionalSpaw
     }
 
     /**
+     * Loop-Szene beginnt eine neue Runde: Schaden aus der letzten Runde weg, und ein
+     * gestorbener Actor (Sturz, Auto, Schuss, /kill) steht wieder auf. Vorher blieb er
+     * tot, die Szene lief leer weiter und pausierte nie (Saro 24.11.).
+     */
+    public void reviveForLoop(float health)
+    {
+        this.dead = false;
+        this.isDead = false;
+        this.deathTime = 0;
+        this.hurtTime = 0;
+        this.fallDistance = 0;
+        this.extinguish();
+        this.setHealth(health > 0 ? health : this.getMaxHealth());
+
+        if (this.fakePlayer != null)
+        {
+            this.fakePlayer.isDead = false;
+        }
+    }
+
+    /**
      * DynamX-Fahrzeuge nur ueber einen eingetragenen Sitz besteigen.
      *
      * <p>Ein stehen gelassener Actor im Auto wird mit dem Chunk gespeichert, und beim

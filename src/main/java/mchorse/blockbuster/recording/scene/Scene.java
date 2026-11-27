@@ -369,6 +369,9 @@ public class Scene
     /**
      * Check whether collected actors are still playing
      */
+    /** Loop-Runde: tote Actors wiederbeleben und alle heilen. MWRP-Schalter fix_bbloopleben. */
+    public static volatile boolean loopRevive = !Boolean.getBoolean("blockbuster.loopRevive.off");
+
     public boolean areActorsFinished()
     {
         int count = 0;
@@ -400,6 +403,12 @@ public class Scene
             if (this.loops && actor.isFinished() && (together ? restartAll : this.loopPauseOver(actor)))
             {
                 this.loopWaiting.remove(actor);
+
+                if (loopRevive && !actor.realPlayer && actor.actor instanceof EntityActor)
+                {
+                    ((EntityActor) actor.actor).reviveForLoop(replay.health);
+                }
+
                 actor.record.reset(actor.actor);
 
                 actor.startPlaying(replay.id, actor.kill);
