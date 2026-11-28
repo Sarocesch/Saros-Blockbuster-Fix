@@ -462,6 +462,67 @@ public final class DynamXVehiclePin
         apply((PhysicsEntity<?>) vehicle, null, null, new Vector3f(), false);
     }
 
+    /**
+     * Tueren mitnehmen. MWRP-Schalter fix_bbtuermit.
+     *
+     * <p>DynamX haengt jede Tuer als eigenen Koerper per Gelenk an das Auto. Das Pinnen
+     * versetzt aber nur das Auto - die Tuer-Koerper blieben am Startpunkt liegen. Zu sah
+     * man das nicht (geschlossene Tueren zeichnet DynamX mit dem Auto), eine offene Tuer
+     * hing aber am Einstiegspunkt fest. Und sobald das Auto wieder Physik bekam, riss das
+     * Gelenk zur weit entfernten Tuer es durch die Luft.</p>
+     */
+    public static volatile boolean moveDoors = !Boolean.getBoolean("blockbuster.moveDoors.off");
+
+    /** Im Physik-Thread: Tuer-Koerper um denselben Versatz wie das Auto bewegen. */
+    private static void moveDoors(PhysicsEntity<?> entity, Vector3f oldPos, Quaternion oldRot, Vector3f newPos, Quaternion newRot, Vector3f velocity)
+    {
+        if (!(entity instanceof IModuleContainer.IDoorContainer) || !(entity instanceof fr.dynamx.common.entities.BaseVehicleEntity))
+        {
+            return;
+        }
+
+        fr.dynamx.common.entities.modules.DoorsModule doors = ((IModuleContainer.IDoorContainer) entity).getDoors();
+
+        if (doors == null)
+        {
+            return;
+        }
+
+        fr.dynamx.common.contentpack.type.vehicle.ModularVehicleInfo info = ((fr.dynamx.common.entities.BaseVehicleEntity<?>) entity).getPackInfo();
+        Quaternion inverse = oldRot.inverse();
+
+        if (info == null || inverse == null)
+        {
+            return;
+        }
+
+        for (fr.dynamx.common.contentpack.parts.PartDoor part : info.getPartsByType(fr.dynamx.common.contentpack.parts.PartDoor.class))
+        {
+            fr.dynamx.common.entities.modules.DoorsModule.DoorPhysics door = doors.getDoorVarContainer(part.getId());
+            com.jme3.bullet.objects.PhysicsRigidBody body = door == null ? null : door.getDoorBody();
+
+            if (body == null)
+            {
+                continue;
+            }
+
+            Vector3f local = inverse.mult(body.getPhysicsLocation(new Vector3f()).subtractLocal(oldPos), new Vector3f());
+            Quaternion localRot = inverse.mult(body.getPhysicsRotation(new Quaternion()));
+
+            if (local.lengthSquared() > 16F)
+            {
+                /* Liegt schon weit weg (alter Stand): zurueck an den Platz am Auto, zu. */
+                local = part.getCarAttachPoint().subtract(part.getDoorAttachPoint()).addLocal(info.getCenterOfMass());
+                localRot = new Quaternion();
+            }
+
+            body.setPhysicsLocation(newRot.mult(local, new Vector3f()).addLocal(newPos));
+            body.setPhysicsRotation(newRot.mult(localRot));
+            body.setLinearVelocity(velocity);
+            body.activate(true);
+        }
+    }
+
     public static boolean isPinned(Entity vehicle)
     {
         return vehicle != null && (LAST[side(vehicle)].containsKey(vehicle) || HELD[side(vehicle)].containsKey(vehicle.getUniqueID()));
@@ -483,6 +544,10 @@ public final class DynamXVehiclePin
                         return;
                     }
 
+                    com.jme3.bullet.collision.PhysicsCollisionObject chassis = handler.getCollisionObject();
+                    Vector3f oldPos = position != null && rotation != null && chassis != null ? chassis.getPhysicsLocation(new Vector3f()) : null;
+                    Quaternion oldRot = oldPos != null ? chassis.getPhysicsRotation(new Quaternion()) : null;
+
                     handler.setFreezePhysics(freeze);
 
                     if (position != null)
@@ -497,6 +562,11 @@ public final class DynamXVehiclePin
 
                     handler.setLinearVelocity(velocity);
                     handler.setAngularVelocity(new Vector3f());
+
+                    if (oldPos != null && moveDoors)
+                    {
+                        DynamXVehiclePin.moveDoors(entity, oldPos, oldRot, position, rotation, velocity);
+                    }
                 }
                 catch (Throwable t)
                 {
