@@ -50,6 +50,9 @@ public final class DynamXVehiclePin
      */
     public static volatile boolean holdOnDriverExit = !Boolean.getBoolean("blockbuster.holdOnDriverExit.off");
 
+    /** MWRP fix_bbhaltserver: Client haelt ein festgehaltenes Auto an der Server-Lage. */
+    public static volatile boolean followServerWhileHeld = !Boolean.getBoolean("blockbuster.followServerWhileHeld.off");
+
     /** Ticks, ueber die ein festgehaltenes Auto beim Wiedereinsteigen auf die Aufnahme gleitet. */
     private static final int BLEND_TICKS = 10;
 
@@ -303,6 +306,8 @@ public final class DynamXVehiclePin
             }
 
             BLEND[side].remove(vehicle);
+            System.out.println(String.format(java.util.Locale.ROOT, "[Blockbuster] Fahrzeug %s festgehalten (%s) bei %.2f %.2f %.2f, Fahrzeug steht bei %.2f %.2f %.2f",
+                vehicle.getUniqueID(), side == 0 ? "Server" : "Client", last[0], last[1], last[2], vehicle.posX, vehicle.posY, vehicle.posZ));
             HELD[side].put(vehicle.getUniqueID(), last.clone());
             HOLDER[side].put(actor.getUniqueID(), vehicle.getUniqueID());
             HELD_ENTITY[side].put(vehicle.getUniqueID(), vehicle);
@@ -345,6 +350,47 @@ public final class DynamXVehiclePin
         }
 
         PhysicsEntity<?> entity = (PhysicsEntity<?>) holding;
+
+        if (side == 1 && followServerWhileHeld)
+        {
+            /* Client: der Server ist massgeblich. Hielt der Client eine leicht andere
+             * Lage fest, schwebte das Auto, bis die Wiedergabe endete und DynamX die
+             * Server-Lage uebernahm. */
+            try
+            {
+                fr.dynamx.common.network.sync.variables.EntityPosVariable.EntityPositionData server = entity.synchronizedPosition.get();
+                Vector3f sp = server == null ? null : server.getPosition();
+
+                if (sp != null && sp.lengthSquared() > 0)
+                {
+                    float dx = sp.x - pose[0], dy = sp.y - pose[1], dz = sp.z - pose[2];
+                    float d2 = dx * dx + dy * dy + dz * dz;
+
+                    if (d2 > 0.0625F && d2 < 16F)
+                    {
+                        Quaternion sr = server.getRotation();
+
+                        System.out.println(String.format(java.util.Locale.ROOT, "[Blockbuster] Fahrzeug %s: Client folgt Server-Lage (%.2f %.2f %.2f statt %.2f %.2f %.2f)",
+                            id, sp.x, sp.y, sp.z, pose[0], pose[1], pose[2]));
+                        pose[0] = sp.x;
+                        pose[1] = sp.y;
+                        pose[2] = sp.z;
+
+                        if (sr != null)
+                        {
+                            pose[3] = sr.getX();
+                            pose[4] = sr.getY();
+                            pose[5] = sr.getZ();
+                            pose[6] = sr.getW();
+                        }
+                    }
+                }
+            }
+            catch (Throwable t)
+            {
+                warnOnce(t);
+            }
+        }
 
         apply(entity, new Vector3f(pose[0], pose[1], pose[2]), new Quaternion(pose[3], pose[4], pose[5], pose[6]), new Vector3f(), true);
         entity.physicsPosition.set(pose[0], pose[1], pose[2]);
