@@ -105,6 +105,13 @@ public class Scene
     public boolean loops;
 
     /**
+     * Alle Actors dieser Szene unverwundbar, egal was am einzelnen Replay steht.
+     * Saro 28.11.: schlug ein Actor in der Wiedergabe einen anderen, warf CustomNPCs
+     * Fehler; hunderte Haken einzeln setzen ist keine Option.
+     */
+    public boolean allInvincible;
+
+    /**
      * Actors left standing by the previous run while {@link #freezeAtEnd} is on.
      * collectActors() always builds fresh actors, so without this list a second
      * trigger would stack a new set on top of the frozen ones.
@@ -1033,6 +1040,7 @@ public class Scene
 
                 this.actorsCount++;
                 replay.apply(actor);
+                this.applyInvincible(actor);
                 this.actors.put(replay, player);
             }
         }
@@ -1145,6 +1153,7 @@ public class Scene
             if (tick == 0)
             {
                 replay.apply(entry.getValue().actor);
+                this.applyInvincible(entry.getValue().actor);
             }
 
             entry.getValue().goTo(tick, actions);
@@ -1346,11 +1355,20 @@ public class Scene
         });
 
         this.loops = scene.loops;
+        this.allInvincible = scene.allInvincible;
         this.title = scene.title;
         this.startCommand = scene.startCommand;
         this.stopCommand = scene.stopCommand;
 
         this.audioHandler.copy(scene.audioHandler);
+    }
+
+    private void applyInvincible(net.minecraft.entity.EntityLivingBase actor)
+    {
+        if (this.allInvincible && actor instanceof mchorse.blockbuster.common.entity.EntityActor)
+        {
+            actor.setEntityInvulnerable(true);
+        }
     }
 
     /* NBT methods */
@@ -1370,6 +1388,7 @@ public class Scene
         }
 
         this.loops = compound.getBoolean("Loops");
+        this.allInvincible = compound.getBoolean("AllInvincible");
         this.title = compound.getString("Title");
         this.startCommand = compound.getString("StartCommand");
         this.stopCommand = compound.getString("StopCommand");
@@ -1391,6 +1410,7 @@ public class Scene
 
         compound.setTag("Actors", tagList);
         compound.setBoolean("Loops", this.loops);
+        compound.setBoolean("AllInvincible", this.allInvincible);
         compound.setString("Title", this.title);
         compound.setString("StartCommand", this.startCommand);
         compound.setString("StopCommand", this.stopCommand);
@@ -1414,6 +1434,7 @@ public class Scene
         }
 
         this.loops = buffer.readBoolean();
+        this.allInvincible = buffer.readBoolean();
         this.title = ByteBufUtils.readUTF8String(buffer);
         this.startCommand = ByteBufUtils.readUTF8String(buffer);
         this.stopCommand = ByteBufUtils.readUTF8String(buffer);
@@ -1432,6 +1453,7 @@ public class Scene
         }
 
         buffer.writeBoolean(this.loops);
+        buffer.writeBoolean(this.allInvincible);
         ByteBufUtils.writeUTF8String(buffer, this.title);
         ByteBufUtils.writeUTF8String(buffer, this.startCommand);
         ByteBufUtils.writeUTF8String(buffer, this.stopCommand);

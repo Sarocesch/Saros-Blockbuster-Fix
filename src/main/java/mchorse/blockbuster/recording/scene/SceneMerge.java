@@ -33,6 +33,7 @@ public class SceneMerge
     public static final int LOOPS = 8;
     public static final int AUDIO = 16;
     public static final int REORDER = 32;
+    public static final int INVINCIBLE = 64;
 
     public int fields;
 
@@ -96,6 +97,7 @@ public class SceneMerge
             merge.fields |= differs(now, this.fields, "StartCommand") ? START : 0;
             merge.fields |= differs(now, this.fields, "StopCommand") ? STOP : 0;
             merge.fields |= differs(now, this.fields, "Loops") ? LOOPS : 0;
+            merge.fields |= differs(now, this.fields, "AllInvincible") ? INVINCIBLE : 0;
 
             NBTTagCompound audioNow = now.copy();
             NBTTagCompound audioBefore = this.fields.copy();
@@ -242,6 +244,7 @@ public class SceneMerge
         if ((this.fields & START) == 0) incoming.startCommand = current.startCommand;
         if ((this.fields & STOP) == 0) incoming.stopCommand = current.stopCommand;
         if ((this.fields & LOOPS) == 0) incoming.loops = current.loops;
+        if ((this.fields & INVINCIBLE) == 0) incoming.allInvincible = current.allInvincible;
         if ((this.fields & AUDIO) == 0) incoming.copyAudio(current);
 
         Set<String> removed = new HashSet<String>(this.removed);

@@ -81,6 +81,7 @@ public class GuiScenePanel extends GuiBlockbusterPanel
     public GuiTextElement startCommand;
     public GuiTextElement stopCommand;
     public GuiToggleElement loops;
+    public GuiToggleElement allInvincible;
 
     public GuiStringListElement audio;
     public GuiTrackpadElement audioShift;
@@ -120,6 +121,10 @@ public class GuiScenePanel extends GuiBlockbusterPanel
     public GuiButtonElement eulerFilterExecute;
 
     public GuiLabel recordingId;
+    public GuiLabel vehicleLabel;
+    public GuiButtonElement ownVehicle;
+    private Object vehicleActions;
+    private boolean vehicleKnown;
     public GuiNestedEdit pickMorph;
 
     public GuiSceneManager scenes;
@@ -181,6 +186,8 @@ public class GuiScenePanel extends GuiBlockbusterPanel
         this.startCommand = new GuiTextElement(mc, 10000, (str) -> this.location.getScene().startCommand = str);
         this.stopCommand = new GuiTextElement(mc, 10000, (str) -> this.location.getScene().stopCommand = str);
         this.loops = new GuiToggleElement(mc, IKey.lang("blockbuster.gui.director.loops"), false, (b) -> this.location.getScene().loops = b.isToggled());
+        this.allInvincible = new GuiToggleElement(mc, IKey.str("Alle Actors unverwundbar"), false, (b) -> this.location.getScene().allInvincible = b.isToggled());
+        this.allInvincible.tooltip(IKey.str("Jeder Actor dieser Szene ist unverwundbar, egal was beim einzelnen Actor steht. Gilt ab dem naechsten Start der Szene."), Direction.RIGHT);
 
 
         this.audio = new GuiStringListElement(mc, (value) -> this.location.getScene().setAudio(value.get(0).equals(this.noneAudioTrack.get()) ? "" : value.get(0)));
@@ -198,10 +205,11 @@ public class GuiScenePanel extends GuiBlockbusterPanel
         this.audioShift.flex().relative(this.audio).y(1F, 5).w(1F);
         this.openAudioFolder.flex().relative(this.audio).x(1F, -16).y(-16).wh(16, 16);
 
-        GuiElement row = Elements.row(mc, 5, 0, 20, this.loops);
+        GuiElement row = Elements.row(mc, 5, 0, 20, this.loops, this.allInvincible);
 
         row.flex().relative(this.stopCommand).y(25).w(1F);
         this.loops.flex().h(20);
+        this.allInvincible.flex().h(20);
 
         this.configOptions.add(this.title, this.startCommand, this.stopCommand, row, this.audio, this.audioShift, this.openAudioFolder);
 
@@ -247,6 +255,10 @@ public class GuiScenePanel extends GuiBlockbusterPanel
         this.totalExperience = new GuiTrackpadElement(mc, (value) -> this.replay.totalExperience = value.intValue());
         this.totalExperience.limit(0).integer();
         this.recordingId = Elements.label(IKey.lang("blockbuster.gui.director.id")).color(0xcccccc);
+        this.vehicleLabel = Elements.label(IKey.str("Auto: -")).color(0xcccccc);
+        this.vehicleLabel.tooltip(IKey.str("Welches DynamX-Auto diese Aufnahme faehrt (Name, Anfang der UUID). Zwei Szenen mit derselben UUID steuern dasselbe Auto."), Direction.RIGHT);
+        this.ownVehicle = new GuiButtonElement(mc, IKey.str("Eigenes Auto geben"), (b) -> this.giveOwnVehicle());
+        this.ownVehicle.tooltip(IKey.str("Aufnahme (und Mitfahrer dieser Szene) bekommen ein eigenes Auto. Fuer kopierte Szenen, die noch das Auto der Original-Szene fahren."), Direction.RIGHT);
 
         left.add(this.recordingId, this.id);
         left.add(Elements.label(IKey.lang("blockbuster.gui.director.name")).color(0xcccccc), this.name);
@@ -254,7 +266,8 @@ public class GuiScenePanel extends GuiBlockbusterPanel
                  Elements.label(IKey.lang("blockbuster.gui.director.food_level")).color(0xcccccc), this.foodLevel,
                  Elements.label(IKey.lang("blockbuster.gui.director.total_experience")).color(0xcccccc), this.totalExperience,
                  this.invincible, this.invisible, this.enableBurning, this.enabled, this.fake, this.teleportBack, this.renderLast, this.freezeAtEnd, this.hideOuterLayer, this.recorderSkin,
-                 Elements.label(IKey.str("Idle loop")).color(0xcccccc), this.idleRecord);
+                 Elements.label(IKey.str("Idle loop")).color(0xcccccc), this.idleRecord,
+                 this.vehicleLabel, this.ownVehicle);
         this.replays.add(this.selector, this.replayEditor);
 
         /* Toggle view button */
@@ -902,6 +915,7 @@ public class GuiScenePanel extends GuiBlockbusterPanel
         this.startCommand.setText(this.location.getScene().startCommand);
         this.stopCommand.setText(this.location.getScene().stopCommand);
         this.loops.toggled(this.location.getScene().loops);
+        this.allInvincible.toggled(this.location.getScene().allInvincible);
         this.attach.setEnabled(false);
 
         this.audio.clear();
@@ -953,6 +967,78 @@ public class GuiScenePanel extends GuiBlockbusterPanel
 
         this.selector.setCurrent(this.replay);
         this.updateLabel(false);
+        this.requestVehicle();
+    }
+
+    private void requestVehicle()
+    {
+        this.vehicleActions = null;
+        this.vehicleKnown = false;
+        this.vehicleLabel.label = IKey.str("Auto: wird geladen ...");
+
+        if (this.replay != null && !this.replay.id.isEmpty())
+        {
+            Dispatcher.sendToServer(new mchorse.blockbuster.network.common.recording.actions.PacketRequestAction(this.replay.id, false));
+        }
+    }
+
+    private void updateVehicleLabel()
+    {
+        if (this.replay == null || this.replay.id.isEmpty())
+        {
+            return;
+        }
+
+        mchorse.blockbuster.recording.data.Record record = ClientProxy.manager.records.get(this.replay.id);
+
+        if (record == null || record.actions == null || record.actions == this.vehicleActions)
+        {
+            return;
+        }
+
+        this.vehicleActions = record.actions;
+
+        java.util.List<java.util.UUID> ids = mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.vehicles(record);
+        /* Frames-Laden ersetzt die Client-Aufnahme durch eine ohne Aktionen. */
+        if (ids.isEmpty() && this.vehicleKnown)
+        {
+            return;
+        }
+
+        this.vehicleKnown = !ids.isEmpty();
+
+        StringBuilder text = new StringBuilder("Auto: ");
+
+        if (ids.isEmpty())
+        {
+            text.append("keins");
+        }
+
+        for (int i = 0; i < ids.size(); i++)
+        {
+            java.util.UUID id = ids.get(i);
+            String name = null;
+
+            if (this.mc.world != null && mchorse.blockbuster.recording.dynamx.DynamXCompat.isAvailable())
+            {
+                name = mchorse.blockbuster.recording.dynamx.DynamXVehiclePin.vehicleName(mchorse.blockbuster.utils.EntityUtils.entityByUUID(this.mc.world, id));
+            }
+
+            text.append(i > 0 ? ", " : "").append(name == null ? "(nicht in Sicht)" : name).append(" ").append(id.toString().substring(0, 8));
+        }
+
+        this.vehicleLabel.label = IKey.str(text.toString());
+    }
+
+    private void giveOwnVehicle()
+    {
+        if (this.replay == null || this.replay.id.isEmpty())
+        {
+            return;
+        }
+
+        Dispatcher.sendToServer(new mchorse.blockbuster.network.common.scene.PacketSceneManage(this.location.getFilename(), this.replay.id, mchorse.blockbuster.network.common.scene.PacketSceneManage.OWN_VEHICLE));
+        this.vehicleActions = null;
     }
 
     /**
@@ -1165,6 +1251,8 @@ public class GuiScenePanel extends GuiBlockbusterPanel
     @Override
     public void draw(GuiContext context)
     {
+        this.updateVehicleLabel();
+
         this.liveTick();
 
         if (this.scenes.isVisible())

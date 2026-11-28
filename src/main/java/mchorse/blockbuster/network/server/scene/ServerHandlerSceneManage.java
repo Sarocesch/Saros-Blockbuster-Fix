@@ -64,6 +64,83 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
         {
             this.backup(player, message.source);
         }
+        else if (message.action == PacketSceneManage.OWN_VEHICLE)
+        {
+            this.ownVehicle(player, message.source, message.destination);
+        }
+    }
+
+    /**
+     * Die Autos dieser Aufnahme bekommen neue UUIDs, ebenso in allen Aufnahmen der
+     * Szene, die dasselbe Auto fahren (Fahrer, Beifahrer). Fuer Szenen, die vor dem
+     * Fix kopiert wurden und noch das Auto der Original-Szene steuern.
+     */
+    private void ownVehicle(EntityPlayerMP player, String sceneName, String recordId)
+    {
+        try
+        {
+            mchorse.blockbuster.recording.data.Record record = CommonProxy.manager.get(recordId);
+            List<java.util.UUID> cars = mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.vehicles(record);
+            List<mchorse.blockbuster.recording.data.Record> records = new ArrayList<mchorse.blockbuster.recording.data.Record>();
+
+            records.add(record);
+
+            Scene scene = cars.isEmpty() ? null : CommonProxy.scenes.load(sceneName);
+
+            for (Replay replay : scene == null ? new ArrayList<Replay>() : scene.replays)
+            {
+                if (replay.id.isEmpty() || replay.id.equals(recordId))
+                {
+                    continue;
+                }
+
+                mchorse.blockbuster.recording.data.Record other;
+
+                try
+                {
+                    other = CommonProxy.manager.get(replay.id);
+                }
+                catch (Exception e)
+                {
+                    continue;
+                }
+
+                if (other == null || records.contains(other))
+                {
+                    continue;
+                }
+
+                for (java.util.UUID id : mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.vehicles(other))
+                {
+                    if (cars.contains(id))
+                    {
+                        records.add(other);
+
+                        break;
+                    }
+                }
+            }
+
+            int changed = mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.rebind(records, new HashMap<java.util.UUID, java.util.UUID>());
+
+            for (mchorse.blockbuster.recording.data.Record r : records)
+            {
+                if (r.dirty)
+                {
+                    RecordUtils.saveRecord(r, false);
+                    Dispatcher.sendTo(new mchorse.blockbuster.network.common.recording.actions.PacketActions(r.filename, r.actions, false), player);
+                }
+            }
+
+            player.sendMessage(new TextComponentString((changed > 0 ? TextFormatting.GREEN : TextFormatting.RED) + "[Blockbuster] "
+                + (changed > 0 ? changed + " Auto(s) neu zugewiesen in " + records.size() + " Aufnahme(n). Beim naechsten Start baut die Szene ihr eigenes Auto."
+                    : "Aufnahme " + recordId + " faehrt kein Auto mit Snapshot - nichts geaendert.")));
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+            error(player, "Eigenes Auto fehlgeschlagen: " + e);
+        }
     }
 
     /**
@@ -103,6 +180,7 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
 
             Map<String, String> copied = new HashMap<String, String>();
             Set<String> taken = new HashSet<String>();
+            List<mchorse.blockbuster.recording.data.Record> copiedRecords = new ArrayList<mchorse.blockbuster.recording.data.Record>();
             int files = 0;
 
             for (int i = 0; i < copy.replays.size(); i++)
@@ -138,6 +216,14 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
                 {
                     Files.copy(file.toPath(), RecordUtils.replayFile(target).toPath());
                     files++;
+
+                    if (mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.rebindOnCopy)
+                    {
+                        mchorse.blockbuster.recording.data.Record record = new mchorse.blockbuster.recording.data.Record(target);
+
+                        record.load(RecordUtils.replayFile(target));
+                        copiedRecords.add(record);
+                    }
                 }
 
                 to.id = target;
@@ -149,12 +235,28 @@ public class ServerHandlerSceneManage extends ServerMessageHandler<PacketSceneMa
                 }
             }
 
+            int cars = 0;
+
+            if (!copiedRecords.isEmpty())
+            {
+                cars = mchorse.blockbuster.recording.dynamx.SceneVehicleRebind.rebind(copiedRecords, new HashMap<java.util.UUID, java.util.UUID>());
+
+                for (mchorse.blockbuster.recording.data.Record record : copiedRecords)
+                {
+                    if (record.dirty)
+                    {
+                        record.dirty = false;
+                        record.save(RecordUtils.replayFile(record.filename), false);
+                    }
+                }
+            }
+
             CommonProxy.scenes.save(destination, copy, false);
             SceneFolders.copy(sourceName, destination);
             Dispatcher.sendTo(new PacketScenes(CommonProxy.scenes.sceneFiles()), player);
 
             player.sendMessage(new TextComponentString(TextFormatting.GREEN + "[Blockbuster] Szene '" + sourceName + "' kopiert nach '" + destination + "'"
-                + (recordings ? " mit " + files + " Aufnahmen." : " (ohne Aufnahmen).")));
+                + (recordings ? " mit " + files + " Aufnahmen" + (cars > 0 ? ", " + cars + " Auto(s) bekommen ein eigenes (fahren nicht mehr das der Original-Szene)." : ".") : " (ohne Aufnahmen).")));
         }
         catch (Exception e)
         {

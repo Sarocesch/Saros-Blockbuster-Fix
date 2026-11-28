@@ -13,6 +13,8 @@ public class PacketSceneManage implements IMessage
     public static final int BACKUP = 5;
     /** destination = Ordnername, leer = aus dem Ordner nehmen. */
     public static final int FOLDER = 6;
+    /** source = Szene, destination = Aufnahme: ihre Autos bekommen neue UUIDs. */
+    public static final int OWN_VEHICLE = 7;
 
     public String source;
     public String destination;

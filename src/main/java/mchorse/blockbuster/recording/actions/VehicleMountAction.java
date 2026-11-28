@@ -309,6 +309,11 @@ public class VehicleMountAction extends MountingAction
     /** Letzter bekannter Snapshot je Fahrzeug-UUID, aus irgendeiner Aufnahme oder frisch vom Auto. */
     private static final java.util.Map<java.util.UUID, NBTTagCompound> SNAPSHOTS = new java.util.HashMap<java.util.UUID, NBTTagCompound>();
 
+    public static NBTTagCompound knownSnapshot(UUID id)
+    {
+        return SNAPSHOTS.get(id);
+    }
+
     /**
      * Sitzbelegung aus einem Snapshot entfernen.
      *

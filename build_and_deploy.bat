@@ -23,7 +23,7 @@ echo === MWF:       %MWF_JAR%
 echo === Metamorph: %METAMORPH_JAR%
 rem Mod-Version: bei JEDEM Release hochzaehlen, gleich wie der Dateiname (-YYYYMMDD.N).
 rem Forge laesst Client und Server mit unterschiedlicher Version dann nicht zusammen.
-set "BB_VERSION=2.7-20261128.31"
+set "BB_VERSION=2.7-20261128.32"
 set "ROOT=t:\MyModsCode\Saros Blockbuster Fix"
 set "ROOTFWD=t:/MyModsCode/Saros Blockbuster Fix"
 set "WORK=%TEMP%\bb_compile_patch"
@@ -175,6 +175,7 @@ echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/network/common/PacketRecordMar
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/network/server/ServerHandlerRecordMarker.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/actions/MarkerAction.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/actions/MwrpPoseAction.java"
+echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/dynamx/SceneVehicleRebind.java"
 ) > "%SRCLIST%"
 
 echo === Compiling ===

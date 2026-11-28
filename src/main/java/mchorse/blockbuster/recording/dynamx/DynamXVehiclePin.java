@@ -53,6 +53,19 @@ public final class DynamXVehiclePin
     /** MWRP fix_bbhaltserver: Client haelt ein festgehaltenes Auto an der Server-Lage. */
     public static volatile boolean followServerWhileHeld = !Boolean.getBoolean("blockbuster.followServerWhileHeld.off");
 
+    /** Name des Fahrzeugs aus dem DynamX-Pack, sonst null. Nur aufrufen, wenn DynamX da ist. */
+    public static String vehicleName(net.minecraft.entity.Entity entity)
+    {
+        if (entity instanceof fr.dynamx.common.entities.BaseVehicleEntity)
+        {
+            fr.dynamx.common.contentpack.type.vehicle.ModularVehicleInfo info = ((fr.dynamx.common.entities.BaseVehicleEntity<?>) entity).getPackInfo();
+
+            return info == null ? null : info.getName();
+        }
+
+        return null;
+    }
+
     /** Ticks, ueber die ein festgehaltenes Auto beim Wiedereinsteigen auf die Aufnahme gleitet. */
     private static final int BLEND_TICKS = 10;
 
