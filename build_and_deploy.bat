@@ -23,7 +23,7 @@ echo === MWF:       %MWF_JAR%
 echo === Metamorph: %METAMORPH_JAR%
 rem Mod-Version: bei JEDEM Release hochzaehlen, gleich wie der Dateiname (-YYYYMMDD.N).
 rem Forge laesst Client und Server mit unterschiedlicher Version dann nicht zusammen.
-set "BB_VERSION=2.7-20261127.26"
+set "BB_VERSION=2.7-20261128.27"
 set "ROOT=t:\MyModsCode\Saros Blockbuster Fix"
 set "ROOTFWD=t:/MyModsCode/Saros Blockbuster Fix"
 set "WORK=%TEMP%\bb_compile_patch"
@@ -77,6 +77,8 @@ echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/data/Frame.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/data/Record.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/scene/ScenePlaybackChunks.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/dynamx/DynamXVehiclePin.java"
+echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/dynamx/DynamXDoors.java"
+echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/actions/VehicleDoorAction.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/RecordRecorder.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/capturing/ActionHandler.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/capturing/PlayerTracker.java"

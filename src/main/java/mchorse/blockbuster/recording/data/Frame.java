@@ -290,7 +290,7 @@ public class Frame
             }
             else
             {
-                mchorse.blockbuster.recording.dynamx.DynamXVehiclePin.release(actor);
+                mchorse.blockbuster.recording.dynamx.DynamXVehiclePin.leave(actor);
             }
         }
 

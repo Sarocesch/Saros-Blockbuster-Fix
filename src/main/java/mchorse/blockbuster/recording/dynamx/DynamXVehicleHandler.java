@@ -60,6 +60,8 @@ public class DynamXVehicleHandler
         if (player == null || player.world == null || player.world.isRemote) return;
         if (!DynamXCompat.isAvailable()) return;
 
+        DynamXDoors.tick(player);
+
         Entity ridden = player.getRidingEntity();
         UUID id = player.getUniqueID();
 
@@ -151,6 +153,11 @@ public class DynamXVehicleHandler
         this.lastControls.remove(playerId);
         this.lastBasics.remove(playerId);
         this.lastHydraulic.remove(playerId);
+
+        if (DynamXCompat.isAvailable())
+        {
+            DynamXDoors.clearPlayer(playerId);
+        }
     }
 
     public void clearAll()
@@ -158,5 +165,10 @@ public class DynamXVehicleHandler
         this.lastControls.clear();
         this.lastBasics.clear();
         this.lastHydraulic.clear();
+
+        if (DynamXCompat.isAvailable())
+        {
+            DynamXDoors.clearAll();
+        }
     }
 }

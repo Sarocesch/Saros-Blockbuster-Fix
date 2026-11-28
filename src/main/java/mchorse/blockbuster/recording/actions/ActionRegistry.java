@@ -210,5 +210,6 @@ public class ActionRegistry
         /* Nur hinten anhaengen, sonst verschieben sich die Nummern gespeicherter Aufnahmen. */
         register("mwrp_pose", MwrpPoseAction.class);
         register("marker", MarkerAction.class);
+        register("vehicle_door", VehicleDoorAction.class);
     }
 }

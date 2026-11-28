@@ -39,6 +39,30 @@ public final class DynamXVehiclePin
     @SuppressWarnings("unchecked")
     private static final Map<Entity, Entity>[] DRIVEN = new Map[] {new WeakHashMap<Entity, Entity>(), new WeakHashMap<Entity, Entity>()};
 
+    /**
+     * Fahrer ausgestiegen: Fahrzeug bleibt kinematisch genau dort stehen, wo es zuletzt
+     * gefuehrt wurde, bis wieder jemand faehrt. MWRP-Schalter fix_bbfahrerhalt.
+     *
+     * <p>Vorher ging das Auto beim Aussteigen sofort an die Physik zurueck - und flog
+     * dabei durch die Luft.</p>
+     */
+    public static volatile boolean holdOnDriverExit = !Boolean.getBoolean("blockbuster.holdOnDriverExit.off");
+
+    /** Ticks, ueber die ein festgehaltenes Auto beim Wiedereinsteigen auf die Aufnahme gleitet. */
+    private static final int BLEND_TICKS = 10;
+
+    /** Festgehaltene Fahrzeuge: Pose {x, y, z, qx, qy, qz, qw}. */
+    @SuppressWarnings("unchecked")
+    private static final Map<Entity, float[]>[] HELD = new Map[] {new WeakHashMap<Entity, float[]>(), new WeakHashMap<Entity, float[]>()};
+
+    /** Welcher ausgestiegene Fahrer welches Fahrzeug festhaelt. */
+    @SuppressWarnings("unchecked")
+    private static final Map<Entity, Entity>[] HOLDER = new Map[] {new WeakHashMap<Entity, Entity>(), new WeakHashMap<Entity, Entity>()};
+
+    /** Uebergang nach dem Festhalten: {dx, dy, dz, qx, qy, qz, qw, restliche Ticks}. */
+    @SuppressWarnings("unchecked")
+    private static final Map<Entity, float[]>[] BLEND = new Map[] {new WeakHashMap<Entity, float[]>(), new WeakHashMap<Entity, float[]>()};
+
     private static boolean conventionChecked;
     private static boolean warned;
 
@@ -96,6 +120,59 @@ public final class DynamXVehiclePin
             return;
         }
 
+        float[] held = HELD[side].remove(vehicle);
+
+        if (held != null)
+        {
+            HOLDER[side].values().remove(vehicle);
+
+            float dx = held[0] - x;
+            float dy = held[1] - y;
+            float dz = held[2] - z;
+            float d2 = dx * dx + dy * dy + dz * dz;
+
+            /* Weiterfahren ohne Ruck: steht das Auto ein Stueck neben dem Punkt, an dem
+             * die Aufnahme weitermacht, gleitet es in wenigen Ticks hinueber. Weit
+             * daneben (Sprung im Zeitstrahl) gilt die Aufnahme sofort. */
+            if (d2 < 100F)
+            {
+                BLEND[side].put(vehicle, new float[] {dx, dy, dz, held[3], held[4], held[5], held[6], BLEND_TICKS});
+            }
+        }
+
+        float[] blend = BLEND[side].get(vehicle);
+
+        if (blend != null)
+        {
+            float k = blend[7] / (BLEND_TICKS + 1F);
+
+            x += blend[0] * k;
+            y += blend[1] * k;
+            z += blend[2] * k;
+
+            /* Normalisierte lineare Mischung - fuer die kleinen Winkel hier genug.
+             * Die jme3-Quaternion in DynamX hat kein slerp. */
+            float sign = qx * blend[3] + qy * blend[4] + qz * blend[5] + qw * blend[6] < 0 ? -1F : 1F;
+            float mx = qx + (sign * blend[3] - qx) * k;
+            float my = qy + (sign * blend[4] - qy) * k;
+            float mz = qz + (sign * blend[5] - qz) * k;
+            float mw = qw + (sign * blend[6] - qw) * k;
+            float len = (float) Math.sqrt(mx * mx + my * my + mz * mz + mw * mw);
+
+            if (len > 1.0E-6F)
+            {
+                qx = mx / len;
+                qy = my / len;
+                qz = mz / len;
+                qw = mw / len;
+            }
+
+            if (--blend[7] <= 0)
+            {
+                BLEND[side].remove(vehicle);
+            }
+        }
+
         float[] previous = LAST[side].get(vehicle);
         Vector3f velocity = new Vector3f();
 
@@ -113,7 +190,7 @@ public final class DynamXVehiclePin
             }
         }
 
-        LAST[side].put(vehicle, new float[] {x, y, z});
+        LAST[side].put(vehicle, new float[] {x, y, z, qx, qy, qz, qw});
         DRIVEN[side].put(actor, vehicle);
 
         apply(entity, new Vector3f(x, y, z), new Quaternion(qx, qy, qz, qw), velocity, true);
@@ -156,6 +233,14 @@ public final class DynamXVehiclePin
             }
         }
 
+        /* Der Fahrer ist ausgestiegen und das Auto steht fest: ein Beifahrer uebernimmt
+         * es nicht mit der Bahn aus seinem eigenen Aufnahmedurchgang - sonst sprang es
+         * dorthin, sobald einer ausstieg. Weiter geht es erst mit einem Fahrer. */
+        if (HELD[side].containsKey(vehicle))
+        {
+            return HOLDER[side].get(actor) == vehicle;
+        }
+
         for (Map.Entry<Entity, Entity> entry : DRIVEN[side].entrySet())
         {
             Entity other = entry.getKey();
@@ -181,6 +266,62 @@ public final class DynamXVehiclePin
     }
 
     /**
+     * Abspielen, Actor sitzt in keinem Fahrzeug: Ist er gerade als Fahrer ausgestiegen,
+     * bleibt das Auto genau an seiner letzten Pose stehen (kinematisch, ohne Schwung),
+     * bis wieder ein Fahrer einsteigt. Jeden Tick neu festhalten - DynamX gibt einen
+     * eingefrorenen Koerper nach einem Physik-Haenger von selbst frei
+     * (EntityPhysicsState.UNFREEZE). Ein aussteigender Beifahrer aendert nichts.
+     */
+    public static void leave(Entity actor)
+    {
+        int side = side(actor);
+        Entity vehicle = DRIVEN[side].remove(actor);
+
+        if (vehicle != null)
+        {
+            float[] last = LAST[side].get(vehicle);
+
+            if (!holdOnDriverExit || last == null || last.length < 7 || vehicle.isDead || !(vehicle instanceof PhysicsEntity))
+            {
+                unpin(vehicle);
+
+                return;
+            }
+
+            BLEND[side].remove(vehicle);
+            HELD[side].put(vehicle, last.clone());
+            HOLDER[side].put(actor, vehicle);
+        }
+
+        Entity holding = HOLDER[side].get(actor);
+
+        if (holding == null)
+        {
+            return;
+        }
+
+        float[] pose = HELD[side].get(holding);
+
+        if (pose == null || holding.isDead || !holdOnDriverExit)
+        {
+            HOLDER[side].remove(actor);
+
+            if (pose != null && !holding.isDead)
+            {
+                unpin(holding);
+            }
+
+            return;
+        }
+
+        PhysicsEntity<?> entity = (PhysicsEntity<?>) holding;
+
+        apply(entity, new Vector3f(pose[0], pose[1], pose[2]), new Quaternion(pose[3], pose[4], pose[5], pose[6]), new Vector3f(), true);
+        entity.physicsPosition.set(pose[0], pose[1], pose[2]);
+        entity.physicsRotation.set(pose[3], pose[4], pose[5], pose[6]);
+    }
+
+    /**
      * Der Actor faehrt nicht mehr: sein zuletzt gefuehrtes Fahrzeug freigeben.
      */
     public static void release(Entity actor)
@@ -198,7 +339,13 @@ public final class DynamXVehiclePin
      */
     public static void unpin(Entity vehicle)
     {
-        if (LAST[side(vehicle)].remove(vehicle) == null || !(vehicle instanceof PhysicsEntity))
+        int side = side(vehicle);
+
+        HELD[side].remove(vehicle);
+        BLEND[side].remove(vehicle);
+        HOLDER[side].values().remove(vehicle);
+
+        if (LAST[side].remove(vehicle) == null || !(vehicle instanceof PhysicsEntity))
         {
             return;
         }

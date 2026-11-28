@@ -167,6 +167,9 @@ public class ActionHandler
             tryRegisterCompat("fr.dynamx.common.entities.BaseVehicleEntity",
                     "mchorse.blockbuster.recording.dynamx.SceneVehicles",
                     "DynamX detected - scene vehicle ghost cleanup enabled");
+            tryRegisterCompat("fr.dynamx.api.events.VehicleEntityEvent$PlayerInteract",
+                    "mchorse.blockbuster.recording.dynamx.DynamXDoors",
+                    "DynamX detected - vehicle door recording enabled");
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new mchorse.blockbuster.recording.scene.SceneActorRescue());
         }
     }
