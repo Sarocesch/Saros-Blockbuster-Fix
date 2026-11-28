@@ -371,6 +371,9 @@ public class Record
     /** Darueber ist es ein echter Sprung (Schnitt, /record origin) und bleibt stehen. */
     private static final double SMOOTH_JUMP = 8.0D;
 
+    /** MWRP fix_bbglattsitz: Glaettung laesst Ein-/Aussteige-Bilder unangetastet. */
+    public static volatile boolean smoothKeepsMountEdges = !Boolean.getBoolean("blockbuster.smoothKeepsMountEdges.off");
+
     public double[] smoothPath()
     {
         if (this.smoothChecked && this.smoothSize == this.frames.size())
@@ -406,6 +409,17 @@ public class Record
         {
             for (int i = 1; i < size - 1; i++)
             {
+                /* Nicht ueber Ein- oder Aussteigen hinweg glaetten: dort springt die Hoehe
+                 * echt vom Sitz auf die Stehhoehe. Gemittelt landete das letzte Bild im Sitz
+                 * zu hoch - und mit ihm das Auto, dessen Lage relativ zum Actor gespeichert
+                 * ist. Das Festhalten nach dem Aussteigen hielt es dann einen Block ueber dem
+                 * Boden. MWRP-Schalter fix_bbglattsitz. */
+                if (smoothKeepsMountEdges && (this.frames.get(i - 1).isMounted != this.frames.get(i).isMounted
+                    || this.frames.get(i).isMounted != this.frames.get(i + 1).isMounted))
+                {
+                    continue;
+                }
+
                 double ax = path[(i + 1) * 3] - 2 * path[i * 3] + path[(i - 1) * 3];
                 double ay = path[(i + 1) * 3 + 1] - 2 * path[i * 3 + 1] + path[(i - 1) * 3 + 1];
                 double az = path[(i + 1) * 3 + 2] - 2 * path[i * 3 + 2] + path[(i - 1) * 3 + 2];
