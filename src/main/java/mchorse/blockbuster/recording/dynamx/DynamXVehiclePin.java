@@ -10,7 +10,9 @@ import fr.dynamx.common.entities.modules.SeatsModule;
 import fr.dynamx.common.physics.entities.AbstractEntityPhysicsHandler;
 import net.minecraft.entity.Entity;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
@@ -51,13 +53,24 @@ public final class DynamXVehiclePin
     /** Ticks, ueber die ein festgehaltenes Auto beim Wiedereinsteigen auf die Aufnahme gleitet. */
     private static final int BLEND_TICKS = 10;
 
-    /** Festgehaltene Fahrzeuge: Pose {x, y, z, qx, qy, qz, qw}. */
+    /**
+     * Festgehaltene Fahrzeuge je UUID: Pose {x, y, z, qx, qy, qz, qw}.
+     *
+     * <p>Nach UUID, nicht nach Entity: Fliegt man aus dem Chunk und zurueck, baut der
+     * Client das Auto (und den Actor) als neues Objekt auf. Am alten Objekt haengend ging
+     * das Festhalten verloren, ein Beifahrer zog das Auto kurz auf seine eigene Bahn und
+     * der Server setzte es danach zurueck.</p>
+     */
     @SuppressWarnings("unchecked")
-    private static final Map<Entity, float[]>[] HELD = new Map[] {new WeakHashMap<Entity, float[]>(), new WeakHashMap<Entity, float[]>()};
+    private static final Map<UUID, float[]>[] HELD = new Map[] {new HashMap<UUID, float[]>(), new HashMap<UUID, float[]>()};
 
-    /** Welcher ausgestiegene Fahrer welches Fahrzeug festhaelt. */
+    /** Welcher ausgestiegene Fahrer (UUID) welches Fahrzeug (UUID) festhaelt. */
     @SuppressWarnings("unchecked")
-    private static final Map<Entity, Entity>[] HOLDER = new Map[] {new WeakHashMap<Entity, Entity>(), new WeakHashMap<Entity, Entity>()};
+    private static final Map<UUID, UUID>[] HOLDER = new Map[] {new HashMap<UUID, UUID>(), new HashMap<UUID, UUID>()};
+
+    /** Zuletzt gefundenes Objekt je festgehaltener UUID. */
+    @SuppressWarnings("unchecked")
+    private static final Map<UUID, Entity>[] HELD_ENTITY = new Map[] {new HashMap<UUID, Entity>(), new HashMap<UUID, Entity>()};
 
     /** Uebergang nach dem Festhalten: {dx, dy, dz, qx, qy, qz, qw, restliche Ticks}. */
     @SuppressWarnings("unchecked")
@@ -120,11 +133,12 @@ public final class DynamXVehiclePin
             return;
         }
 
-        float[] held = HELD[side].remove(vehicle);
+        float[] held = HELD[side].remove(vehicle.getUniqueID());
 
         if (held != null)
         {
-            HOLDER[side].values().remove(vehicle);
+            HOLDER[side].values().remove(vehicle.getUniqueID());
+            HELD_ENTITY[side].remove(vehicle.getUniqueID());
 
             float dx = held[0] - x;
             float dy = held[1] - y;
@@ -236,9 +250,9 @@ public final class DynamXVehiclePin
         /* Der Fahrer ist ausgestiegen und das Auto steht fest: ein Beifahrer uebernimmt
          * es nicht mit der Bahn aus seinem eigenen Aufnahmedurchgang - sonst sprang es
          * dorthin, sobald einer ausstieg. Weiter geht es erst mit einem Fahrer. */
-        if (HELD[side].containsKey(vehicle))
+        if (HELD[side].containsKey(vehicle.getUniqueID()))
         {
-            return HOLDER[side].get(actor) == vehicle;
+            return vehicle.getUniqueID().equals(HOLDER[side].get(actor.getUniqueID()));
         }
 
         for (Map.Entry<Entity, Entity> entry : DRIVEN[side].entrySet())
@@ -289,28 +303,44 @@ public final class DynamXVehiclePin
             }
 
             BLEND[side].remove(vehicle);
-            HELD[side].put(vehicle, last.clone());
-            HOLDER[side].put(actor, vehicle);
+            HELD[side].put(vehicle.getUniqueID(), last.clone());
+            HOLDER[side].put(actor.getUniqueID(), vehicle.getUniqueID());
+            HELD_ENTITY[side].put(vehicle.getUniqueID(), vehicle);
         }
 
-        Entity holding = HOLDER[side].get(actor);
+        UUID id = HOLDER[side].get(actor.getUniqueID());
 
-        if (holding == null)
+        if (id == null)
         {
             return;
         }
 
-        float[] pose = HELD[side].get(holding);
+        float[] pose = HELD[side].get(id);
 
-        if (pose == null || holding.isDead || !holdOnDriverExit)
+        if (pose == null || !holdOnDriverExit)
         {
-            HOLDER[side].remove(actor);
+            HOLDER[side].remove(actor.getUniqueID());
 
-            if (pose != null && !holding.isDead)
+            if (pose != null)
             {
-                unpin(holding);
+                Entity cached = HELD_ENTITY[side].get(id);
+
+                forget(side, id);
+
+                if (cached != null && !cached.isDead)
+                {
+                    unpin(cached);
+                }
             }
 
+            return;
+        }
+
+        Entity holding = resolve(actor.world, side, id, pose);
+
+        if (holding == null)
+        {
+            /* Gerade nicht geladen - Festhalten bleibt, bis es wieder auftaucht. */
             return;
         }
 
@@ -319,6 +349,86 @@ public final class DynamXVehiclePin
         apply(entity, new Vector3f(pose[0], pose[1], pose[2]), new Quaternion(pose[3], pose[4], pose[5], pose[6]), new Vector3f(), true);
         entity.physicsPosition.set(pose[0], pose[1], pose[2]);
         entity.physicsRotation.set(pose[3], pose[4], pose[5], pose[6]);
+    }
+
+    /**
+     * Das festgehaltene Fahrzeug dieser UUID auf dieser Seite, auch wenn es inzwischen
+     * als neues Objekt geladen wurde. Ein neues Objekt uebernimmt das Festhalten nur, wenn
+     * es dort auftaucht, wo es festgehalten wurde - ein beim Szenenstart an der Startpose
+     * neu gebautes Auto mit derselben UUID gehoert nicht mehr dazu.
+     */
+    private static Entity resolve(net.minecraft.world.World world, int side, UUID id, float[] pose)
+    {
+        Entity cached = HELD_ENTITY[side].get(id);
+
+        if (cached != null && !cached.isDead && cached.world == world)
+        {
+            return cached;
+        }
+
+        HELD_ENTITY[side].remove(id);
+
+        Entity found = null;
+
+        if (world instanceof net.minecraft.world.WorldServer)
+        {
+            found = ((net.minecraft.world.WorldServer) world).getEntityFromUuid(id);
+        }
+        else if (world.getTotalWorldTime() % 5 == 0)
+        {
+            for (Entity entity : world.loadedEntityList)
+            {
+                if (entity instanceof PhysicsEntity && !entity.isDead && id.equals(entity.getUniqueID()))
+                {
+                    found = entity;
+
+                    break;
+                }
+            }
+        }
+
+        if (!(found instanceof PhysicsEntity) || found.isDead)
+        {
+            return null;
+        }
+
+        double dx = found.posX - pose[0];
+        double dy = found.posY - pose[1];
+        double dz = found.posZ - pose[2];
+
+        if (dx * dx + dy * dy + dz * dz > 9D)
+        {
+            forget(side, id);
+
+            return null;
+        }
+
+        /* Frisch geladen: sofort an die Stelle, ohne Gleiten aus der Spawn-Position. */
+        found.setPosition(pose[0], pose[1], pose[2]);
+        found.prevPosX = found.lastTickPosX = pose[0];
+        found.prevPosY = found.lastTickPosY = pose[1];
+        found.prevPosZ = found.lastTickPosZ = pose[2];
+        ((PhysicsEntity<?>) found).renderRotation.set(pose[3], pose[4], pose[5], pose[6]);
+        ((PhysicsEntity<?>) found).prevRenderRotation.set(pose[3], pose[4], pose[5], pose[6]);
+        LAST[side].put(found, pose.clone());
+        HELD_ENTITY[side].put(id, found);
+
+        return found;
+    }
+
+    private static void forget(int side, UUID id)
+    {
+        HELD[side].remove(id);
+        HELD_ENTITY[side].remove(id);
+        HOLDER[side].values().remove(id);
+    }
+
+    /**
+     * Szenenstart: das Fahrzeug wird zurueckgesetzt, ein altes Festhalten gilt nicht mehr.
+     */
+    public static void forget(net.minecraft.world.World world, UUID id)
+    {
+        forget(world.isRemote ? 1 : 0, id);
     }
 
     /**
@@ -341,9 +451,8 @@ public final class DynamXVehiclePin
     {
         int side = side(vehicle);
 
-        HELD[side].remove(vehicle);
+        forget(side, vehicle.getUniqueID());
         BLEND[side].remove(vehicle);
-        HOLDER[side].values().remove(vehicle);
 
         if (LAST[side].remove(vehicle) == null || !(vehicle instanceof PhysicsEntity))
         {
@@ -355,7 +464,7 @@ public final class DynamXVehiclePin
 
     public static boolean isPinned(Entity vehicle)
     {
-        return vehicle != null && LAST[side(vehicle)].containsKey(vehicle);
+        return vehicle != null && (LAST[side(vehicle)].containsKey(vehicle) || HELD[side(vehicle)].containsKey(vehicle.getUniqueID()));
     }
 
     private static void apply(final PhysicsEntity<?> entity, final Vector3f position, final Quaternion rotation, final Vector3f velocity, final boolean freeze)

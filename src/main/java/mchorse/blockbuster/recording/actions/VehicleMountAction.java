@@ -429,6 +429,12 @@ public class VehicleMountAction extends MountingAction
 
                 RESET_TICK.put(mount.target, Long.valueOf(now));
 
+                /* Altes Festhalten (Fahrer war ausgestiegen) gilt fuer die neue Runde nicht. */
+                if (DynamXCompat.isAvailable())
+                {
+                    mchorse.blockbuster.recording.dynamx.DynamXVehiclePin.forget(world, mount.target);
+                }
+
                 if (mount.vehicleSnapshot != null)
                 {
                     SNAPSHOTS.put(mount.target, mount.vehicleSnapshot);
