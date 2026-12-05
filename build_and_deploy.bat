@@ -4,10 +4,11 @@ REM Compiles the new DynamX vehicle recording classes + modifications.
 REM Requires DynamX jar on classpath for DynamXCompatHandler.
 
 setlocal enabledelayedexpansion
-set "FORGE_RECOMP=C:\Users\saroc\.gradle\caches\forge_gradle\minecraft_user_repo\net\minecraftforge\forge\1.12.2-14.23.5.2859_mapped_snapshot_20171003-1.12\forge-1.12.2-14.23.5.2859_mapped_snapshot_20171003-1.12.jar"
+set "FORGE_RECOMP=C:\Users\saroc\.gradle\caches\forge_gradle\minecraft_user_repo\net\minecraftforge\forge\1.12.2-14.23.5.2855_mapped_snapshot_20171003-1.12\forge-1.12.2-14.23.5.2855_mapped_snapshot_20171003-1.12.jar"
 set "LWJGL_JAR=C:\Users\saroc\AppData\Roaming\Minewache-Launcher\Die_Minewache\libraries\org\lwjgl\lwjgl\lwjgl\2.9.4-nightly-20150209\lwjgl-2.9.4-nightly-20150209.jar"
 set "SPECIAL_SOURCE=C:\Users\saroc\.gradle\caches\forge_gradle\maven_downloader\net\md-5\SpecialSource\1.8.3\SpecialSource-1.8.3-shaded.jar"
-set "MCP_SRG=C:\Users\saroc\.gradle\caches\minecraft\de\oceanlabs\mcp\mcp_snapshot\20171003\1.12.2\srgs\mcp-srg.srg"
+REM Eigene Kopie (aus srg_to_snapshot_20171003-1.12.tsrg erzeugt): der Gradle-Cache-Pfad verschwand am 05.12.
+set "MCP_SRG=t:\MyModsCode\Saros Blockbuster Fix\buildlibs\mcp-srg-20171003.srg"
 set "JAVA=C:\Users\saroc\.jdks\corretto-1.8.0_462\bin"
 set "MODS=C:\Users\saroc\AppData\Roaming\Minewache-Launcher\Die_Minewache\mods"
 REM Resolve mod jars by pattern - the launcher updates these files and the
@@ -23,7 +24,7 @@ echo === MWF:       %MWF_JAR%
 echo === Metamorph: %METAMORPH_JAR%
 rem Mod-Version: bei JEDEM Release hochzaehlen, gleich wie der Dateiname (-YYYYMMDD.N).
 rem Forge laesst Client und Server mit unterschiedlicher Version dann nicht zusammen.
-set "BB_VERSION=2.7-20261128.32"
+set "BB_VERSION=2.7-20261205.1"
 set "ROOT=t:\MyModsCode\Saros Blockbuster Fix"
 set "ROOTFWD=t:/MyModsCode/Saros Blockbuster Fix"
 set "WORK=%TEMP%\bb_compile_patch"
@@ -176,6 +177,7 @@ echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/network/server/ServerHandlerRe
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/actions/MarkerAction.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/actions/MwrpPoseAction.java"
 echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/recording/dynamx/SceneVehicleRebind.java"
+echo "%ROOTFWD%/src/main/java/mchorse/blockbuster/network/client/ClientHandlerStructure.java"
 ) > "%SRCLIST%"
 
 echo === Compiling ===
